@@ -36,21 +36,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
-          cache-dependency-path: authme-exporter/**/pom.xml
+          cache: gradle
+          cache-dependency-path: authme-exporter/**/*.gradle.kts
       - name: Build and check both plugin variants
         run: |
-          mvn -B -f authme-exporter/pom.xml package
+          sh ./authme-exporter/gradlew -p authme-exporter --no-daemon build
           for variant in legacy modern; do
-            jar tf "authme-exporter/target/HuanYuExporter-$variant.jar" | grep -Fx plugin.yml
+            jar tf "authme-exporter/build/libs/HuanYuExporter-$variant.jar" | grep -Fx plugin.yml
+            if jar tf "authme-exporter/build/libs/HuanYuExporter-$variant.jar" | grep -qi sqlite; then
+              echo "Unexpected sqlite classes in HuanYuExporter-$variant.jar" >&2
+              exit 1
+            fi
           done
       - uses: actions/upload-artifact@v6
         with:
           name: huanyu-exporter
           if-no-files-found: error
           path: |
-            authme-exporter/target/HuanYuExporter-legacy.jar
-            authme-exporter/target/HuanYuExporter-modern.jar
+            authme-exporter/build/libs/HuanYuExporter-legacy.jar
+            authme-exporter/build/libs/HuanYuExporter-modern.jar
 
   smoke:
     runs-on: ubuntu-latest

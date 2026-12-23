@@ -1,8 +1,8 @@
 name: HuanYuExporter
 main: net.huanyu.exporter.HuanYuExporter
-version: '${project.version}'
+version: '${version}'
 ${apiVersion}
 depend: [AuthMe]
 commands:
   huanyuexport:
-    usage: huanyuexport <filename> [--legacy-no-2fa]
+    usage: huanyuexport [--legacy-no-2fa]

@@ -211,7 +211,7 @@ func TestMigrationInterop(t *testing.T) {
 		check(err)
 		_, err = db.Exec(`INSERT INTO migration_batches(id,state,report,expires_at) VALUES(?,?,?,?)`, id, report.Status, string(raw), expires)
 		check(err)
-		cp := strings.Join([]string{filepath.Join("..", "authme-exporter", "target", "HuanYuExporter-"+variant+".jar"), filepath.Join("..", "authme-exporter", variant, "target", "test-classes")}, string(os.PathListSeparator))
+		cp := strings.Join([]string{filepath.Join("..", "authme-exporter", "build", "libs", "HuanYuExporter-"+variant+".jar"), filepath.Join("..", "authme-exporter", variant, "build", "classes", "java", "test")}, string(os.PathListSeparator))
 		jvm := env("HYC_TEST_JAVA_"+strings.ToUpper(variant), "java")
 		if err = exec.CommandContext(ctx, jvm, "-cp", cp, "net.huanyu.exporter.Interop", dir).Run(); err != nil {
 			if e, ok := err.(*exec.ExitError); ok {

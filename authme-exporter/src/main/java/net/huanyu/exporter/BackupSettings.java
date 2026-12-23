@@ -15,8 +15,6 @@ final class BackupSettings {
                 && !declares("TWO_FACTOR") && !declares("PLAINTEXT");
     }
     final List<String> legacy = new ArrayList<>();
-    String table = "authme", name = "username", realName = "realname", uuid = "";
-    String verifier = "password", salt = "", factor = "totp";
 
     static boolean separateSalt(String mode) {
         return "SALTEDSHA256".equals(mode) || "SALTEDSHA512".equals(mode) || "DOUBLE_SHA512".equals(mode);

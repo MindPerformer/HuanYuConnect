@@ -6,8 +6,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
@@ -19,18 +17,12 @@ public final class HuanYuExporter extends JavaPlugin {
         saveDefaultConfig();
         messages = new Messages(getConfig().getString("language"));
         getCommand("huanyuexport").setDescription(messages.server("command.huanyuexport"));
-        try {
-            Files.createDirectories(getDataFolder().toPath().resolve("offline"));
-        } catch (IOException failure) {
-            getLogger().severe(messages.server("export.input"));
-            getServer().getPluginManager().disablePlugin(this);
-        }
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (sender != getServer().getConsoleSender()) return true;
-        boolean legacyConfirmed = args.length == 2 && "--legacy-no-2fa".equals(args[1]);
-        if (args.length != 1 && !legacyConfirmed) {
+        boolean legacyConfirmed = args.length == 1 && "--legacy-no-2fa".equals(args[0]);
+        if (args.length != 0 && !legacyConfirmed) {
             sender.sendMessage(messages.server("export.usage"));
             return true;
         }
@@ -43,7 +35,6 @@ public final class HuanYuExporter extends JavaPlugin {
             sender.sendMessage(messages.server("export.failed"));
             return true;
         }
-        // Read only non-secret metadata via Bukkit on the primary thread. Never connect to AuthMe's live data source.
         ConfigurationSection config = authme.getConfig();
         BackupSettings settings = new BackupSettings();
         settings.version = authme.getDescription().getVersion();
@@ -58,26 +49,23 @@ public final class HuanYuExporter extends JavaPlugin {
             return true;
         }
         settings.iterations = config.getInt("settings.security.pbkdf2Rounds", 0);
-        settings.table = config.getString("DataSource.mySQLTablename", settings.table);
-        settings.name = config.getString("DataSource.mySQLColumnName", settings.name);
-        settings.realName = config.getString("DataSource.mySQLRealName", settings.realName);
-        settings.uuid = config.getString("DataSource.mySQLPlayerUUID", settings.uuid);
-        settings.verifier = config.getString("DataSource.mySQLColumnPassword", settings.verifier);
-        settings.salt = config.getString("DataSource.mySQLColumnSalt", config.getString("ExternalBoardOptions.mySQLColumnSalt", ""));
-        settings.factor = config.getString("DataSource.mySQLtotpKey", settings.factor);
+        final Object dataSource;
+        try {
+            dataSource = AuthMeReflect.findDataSource(authme);
+        } catch (Exception | LinkageError failure) {
+            sender.sendMessage(messages.server("export.failed"));
+            return true;
+        }
         Path directory = getDataFolder().toPath();
-        String file = args[0];
         busy = true;
         getServer().getScheduler().runTaskAsynchronously(this, () -> {
             try {
                 MigrationPackage pack = new MigrationPackage(directory, settings);
-                OfflineBackup.read(directory, file, settings, pack);
+                AuthMeReflect.read(dataSource, settings, pack);
                 Path result = pack.finish(directory);
                 getLogger().info(messages.server("export.done", pack.count(), result.getFileName()));
-            } catch (OfflineBackup.InvalidInput e) {
-                getLogger().severe(messages.server("export.input"));
             } catch (Exception | LinkageError failure) {
-                // Never print SQL or provider exceptions; they may contain record data.
+                // Never print AuthMe or provider exceptions; they may contain record data.
                 getLogger().severe(messages.server("export.failed"));
             } finally {
                 getServer().getScheduler().runTask(this, () -> busy = false);
