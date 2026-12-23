@@ -114,7 +114,7 @@ func (a *App) testSkinStore(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	body, link, err := store.open(ctx, hash, in.Mode == "redirect")
 	if link != "" {
-		body, err = openSkinLink(ctx, link)
+		body, err = store.openSkinLink(ctx, link)
 	}
 	if err != nil {
 		fail(w, 502, "skin_direct")
@@ -135,5 +135,9 @@ func (a *App) testSkinStore(w http.ResponseWriter, r *http.Request, u *User) {
 			return
 		}
 	}
-	respond(w, 200, map[string]any{"sample": true, "redirect": link != "", "url": link, "crossIP": false})
+	result := map[string]any{"sample": true, "redirect": link != "", "url": link, "crossIP": false}
+	if link != "" && store.publicLinksOnly() {
+		result["publicOnly"] = true
+	}
+	respond(w, 200, result)
 }

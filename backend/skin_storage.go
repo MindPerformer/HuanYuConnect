@@ -179,12 +179,6 @@ func (s *skinStore) write(ctx context.Context, hash string, data []byte) error {
 	}
 }
 
-func (s *skinStore) approvedLink(raw string) bool {
-	u, err := url.Parse(raw)
-	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == "" &&
-		slices.ContainsFunc(s.Hosts, func(host string) bool { return strings.EqualFold(host, u.Host) })
-}
-
 // Only one result is populated: an authenticated source stream or a direct
 // HTTPS URL. Proxy requests follow an approved URL with a fresh, anonymous GET.
 func (s *skinStore) open(ctx context.Context, hash string, redirect bool) (io.ReadCloser, string, error) {
@@ -213,23 +207,27 @@ func (s *skinStore) open(ctx context.Context, hash string, redirect bool) (io.Re
 		}
 		resp.Body.Close()
 		link := resp.Header.Get("Location")
-		if resp.StatusCode != http.StatusFound || !s.approvedLink(link) {
+		if resp.StatusCode != http.StatusFound || !s.approvedLink(ctx, link) {
 			return nil, "", errSkinDirect
 		}
 		if redirect {
 			return nil, link, nil
 		}
-		body, err := openSkinLink(ctx, link)
+		body, err := s.openSkinLink(ctx, link)
 		return body, "", err
 	}
 }
 
-func openSkinLink(ctx context.Context, link string) (io.ReadCloser, error) {
+func (s *skinStore) openSkinLink(ctx context.Context, link string) (io.ReadCloser, error) {
 	r, err := http.NewRequestWithContext(ctx, "GET", link, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := skinHTTP.Do(r)
+	client := skinHTTP
+	if s.publicLinksOnly() {
+		client = publicSkinHTTP
+	}
+	resp, err := client.Do(r)
 	if err != nil {
 		return nil, err
 	}

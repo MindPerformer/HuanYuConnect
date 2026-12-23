@@ -146,7 +146,7 @@ function SentinelWidgetTest({ challenge }: { challenge: string }) {
   )
 }
 class DownloadError extends Error {}
-type TestResponse = { sample: boolean; url: string; redirect: boolean; crossIP: boolean }
+type TestResponse = { sample: boolean; url: string; redirect: boolean; crossIP: boolean; publicOnly?: boolean }
 function StorageTest({ storage, mode }: { storage: string; mode: string }) {
   const { t } = useTranslation('admin')
   const check = useMutation({
@@ -159,6 +159,7 @@ function StorageTest({ storage, mode }: { storage: string; mode: string }) {
         return { sample: result.sample, redirect: result.redirect, crossIP: false }
       try {
         const response = await fetch(result.url, {
+          redirect: result.publicOnly ? 'error' : 'follow',
           credentials: 'omit',
           cache: 'no-store',
           referrerPolicy: 'no-referrer',
