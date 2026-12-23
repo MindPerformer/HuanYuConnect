@@ -247,7 +247,7 @@
     "off": "关闭",
     "testSentinel": "测试 Sentinel v1 挑战连接",
     "configureSentinel": "请在服务端配置 HYC_SENTINEL_URL 与 HYC_SENTINEL_KEY（公共标识）。",
-    "configureSentinelV2": "Sentinel v2 另需在服务端配置同账号 restricted 权限的 HYC_SENTINEL_SERVER_KEY 与 HYC_SENTINEL_SERVER_SECRET。",
+    "configureSentinelV2": "Sentinel v2 还需配置同账号的 HYC_SENTINEL_SERVER_KEY 和对应的 HYC_SENTINEL_SERVER_SECRET。若同一 Key ID 支持挑战和验签，两处 ID 可填相同值。",
     "sentinelV2TestTitle": "测试 Sentinel v2",
     "sentinelV2TestHint": "无需先保存即可完成一次真实挑战与服务端验签测试。",
     "retryWidget": "重试验证",

@@ -12,6 +12,39 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+func TestSentinelV2Readiness(t *testing.T) {
+	a := &App{}
+	a.config.Store(&Settings{Captcha: "off"})
+	admin := &User{Permissions: []string{"settings.security"}}
+	t.Setenv("HYC_SENTINEL_URL", "https://sentinel.example.org")
+	t.Setenv("HYC_SENTINEL_KEY", "key_widget")
+	secret := token()
+	for _, tc := range []struct {
+		name, serverKey, secret string
+		ready                   bool
+	}{
+		{"same ID", "key_widget", secret, true},
+		{"distinct IDs", "key_server", secret, true},
+		{"missing server ID", "", secret, false},
+		{"invalid server ID", "invalid", secret, false},
+		{"missing secret", "key_widget", " ", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HYC_SENTINEL_SERVER_KEY", tc.serverKey)
+			t.Setenv("HYC_SENTINEL_SERVER_SECRET", tc.secret)
+			w := httptest.NewRecorder()
+			a.configView(w, httptest.NewRequest("GET", "/api/v1/admin/settings", nil), admin)
+			var data map[string]any
+			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || data["sentinelReady"] != true || data["sentinelV2Ready"] != tc.ready {
+				t.Fatal("unexpected admin readiness")
+			}
+			if strings.Contains(w.Body.String(), secret) || strings.Contains(w.Body.String(), "key_widget") {
+				t.Fatal("configuration values exposed")
+			}
+		})
+	}
+}
+
 func TestSentinelVersions(t *testing.T) {
 	secret := token()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +182,7 @@ func TestSentinelV2OneUse(t *testing.T) {
 	defer server.Close()
 	t.Setenv("HYC_SENTINEL_URL", server.URL)
 	t.Setenv("HYC_SENTINEL_KEY", "key_widget")
-	t.Setenv("HYC_SENTINEL_SERVER_KEY", "key_restricted")
+	t.Setenv("HYC_SENTINEL_SERVER_KEY", "key_widget")
 	t.Setenv("HYC_SENTINEL_SERVER_SECRET", token())
 	a := &App{rdb: redis.NewClient(opts)}
 	defer a.rdb.Close()

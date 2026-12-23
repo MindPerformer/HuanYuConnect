@@ -247,7 +247,7 @@
     "off": "Off",
     "testSentinel": "Test Sentinel v1 challenge connection",
     "configureSentinel": "Configure HYC_SENTINEL_URL and the public HYC_SENTINEL_KEY on the server.",
-    "configureSentinelV2": "Sentinel v2 additionally requires restricted HYC_SENTINEL_SERVER_KEY and HYC_SENTINEL_SERVER_SECRET from the same account on the server.",
+    "configureSentinelV2": "Sentinel v2 also requires HYC_SENTINEL_SERVER_KEY and its HYC_SENTINEL_SERVER_SECRET from the same account. Both key IDs can match if the key supports challenges and signature verification.",
     "sentinelV2TestTitle": "Sentinel v2 verification test",
     "sentinelV2TestHint": "Run a live challenge and server-side signature verification without saving first.",
     "retryWidget": "Retry verification",

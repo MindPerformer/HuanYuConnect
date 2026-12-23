@@ -89,6 +89,13 @@ export function setReauthHandler(handler?: () => Promise<void>) {
   promptForReauth = handler
 }
 let reauth: Promise<void> | undefined
+export function reauthenticate(): Promise<void> {
+  if (!promptForReauth) return Promise.reject(new APIError('reauth_required', 403))
+  reauth ??= promptForReauth().finally(() => {
+    reauth = undefined
+  })
+  return reauth
+}
 export async function api<T = void>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.method && options.method !== 'GET') headers.set('X-HYC', '1')
@@ -105,11 +112,8 @@ export async function api<T = void>(path: string, options: RequestInit = {}, ret
   const data = await res.json().catch(() => null)
   if (!res.ok || !data) {
     const code = data?.error || (res.status >= 500 ? 'network' : 'unknown')
-    if (code === 'reauth_required' && retry && promptForReauth && path !== '/me/reauth') {
-      reauth ??= promptForReauth().finally(() => {
-        reauth = undefined
-      })
-      await reauth
+    if (code === 'reauth_required' && retry && path !== '/me/reauth') {
+      await reauthenticate()
       return api<T>(path, options, false)
     }
     if (code === 'unauthorized' && path !== '/me') endSession()

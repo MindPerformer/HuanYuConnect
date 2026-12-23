@@ -6,7 +6,7 @@ import 'altcha/i18n/zh-cn'
 import 'altcha/i18n/zh-tw'
 import { HardDrive, RotateCw, Save, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type Settings } from '@/api'
+import { api, reauthenticate, type Settings } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -39,20 +39,27 @@ type AltchaWidgetElement = HTMLElement & {
   configure: (config: { fetch?: typeof fetch; hideFooter?: boolean }) => Promise<void>
 }
 type WidgetTestState = 'idle' | 'verifying' | 'verified' | 'error' | 'expired'
-const widgetFetch: typeof fetch = (input, init) => {
-  const url =
-    typeof input === 'string'
-      ? new URL(input, window.location.origin)
-      : input instanceof URL
-        ? input
-        : new URL(input.url, window.location.origin)
-  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
-  if (method === 'POST' && url.origin === window.location.origin) {
-    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
-    headers.set('X-HYC', '1')
-    return fetch(input, { ...init, headers })
+const widgetFetch: typeof fetch = async (input, init) => {
+  const request = new Request(input, init)
+  const url = new URL(request.url)
+  if (
+    request.method !== 'POST' ||
+    url.origin !== location.origin ||
+    !url.pathname.startsWith('/api/v1/admin/settings/sentinel/')
+  ) {
+    return fetch(request)
   }
-  return fetch(input, init)
+  request.headers.set('X-HYC', '1')
+  // Keep the original body for one retry after the admin confirms their identity.
+  const response = await fetch(request.clone())
+  if (response.status === 403) {
+    const data = await response.clone().json().catch(() => null)
+    if (data?.error === 'reauth_required') {
+      await reauthenticate()
+      return fetch(request)
+    }
+  }
+  return response
 }
 function SentinelWidgetTest({ challenge }: { challenge: string }) {
   const { t, i18n } = useTranslation('admin')

@@ -25,7 +25,10 @@ type sentinelSettings struct {
 }
 
 func loadSentinel(mode string) *sentinelSettings {
-	s := &sentinelSettings{origin: strings.TrimRight(os.Getenv("HYC_SENTINEL_URL"), "/"), key: os.Getenv("HYC_SENTINEL_KEY")}
+	s := &sentinelSettings{
+		origin: strings.TrimRight(strings.TrimSpace(os.Getenv("HYC_SENTINEL_URL")), "/"),
+		key:    strings.TrimSpace(os.Getenv("HYC_SENTINEL_KEY")),
+	}
 	u, err := url.Parse(s.origin)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !validSentinelKey(s.key) {
 		return nil
@@ -35,9 +38,9 @@ func loadSentinel(mode string) *sentinelSettings {
 		s.version = "v1"
 	case sentinelV2:
 		s.version = "v2"
-		s.serverKey = os.Getenv("HYC_SENTINEL_SERVER_KEY")
+		s.serverKey = strings.TrimSpace(os.Getenv("HYC_SENTINEL_SERVER_KEY"))
 		s.serverSecret = os.Getenv("HYC_SENTINEL_SERVER_SECRET")
-		if !validSentinelKey(s.serverKey) || s.serverKey == s.key || strings.TrimSpace(s.serverSecret) == "" {
+		if !validSentinelKey(s.serverKey) || strings.TrimSpace(s.serverSecret) == "" {
 			return nil
 		}
 	default:
