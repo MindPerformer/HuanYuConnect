@@ -1,0 +1,169 @@
+name: Verify and publish
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Check backend
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test -race ./...
+
+  exporter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: authme-exporter/**/pom.xml
+      - name: Build and check both plugin variants
+        run: |
+          mvn -B -f authme-exporter/pom.xml package
+          for variant in legacy modern; do
+            jar tf "authme-exporter/target/HuanYuExporter-$variant.jar" | grep -Fx plugin.yml
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: huanyu-exporter
+          if-no-files-found: error
+          path: |
+            authme-exporter/target/HuanYuExporter-legacy.jar
+            authme-exporter/target/HuanYuExporter-modern.jar
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HYC_BASE_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure disposable database and validate production Compose
+        run: |
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          export HYC_MYSQL_PASSWORD="$(openssl rand -hex 32)"
+          for name in MYSQL_ROOT_PASSWORD HYC_MYSQL_PASSWORD; do
+            echo "::add-mask::${!name}"
+            echo "$name=${!name}" >> "$GITHUB_ENV"
+          done
+          docker compose config -q
+          echo 'COMPOSE_FILE=compose.yaml:compose.dev.yaml' >> "$GITHUB_ENV"
+      - name: Build both images and wait for MySQL, Redis, Go and Nginx
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Check SPA, proxy, discovery and no-store policy
+        shell: bash
+        run: |
+          docker compose exec -T frontend nginx -t
+          curl -fsS --retry 5 --retry-all-errors "$HYC_BASE_URL/health" | jq -e '.ok == true'
+          curl -fsS -D headers -o index.html "$HYC_BASE_URL/"
+          grep -i '^X-Authlib-Injector-API-Location: /api/yggdrasil/[[:space:]]*$' headers
+          curl -fsS "$HYC_BASE_URL/register" | cmp - index.html
+          for path in /api/yggdrasil /api/yggdrasil/; do
+            curl -fsS -D headers "$HYC_BASE_URL$path" | jq -e '.signaturePublickey and .meta.links.register'
+            grep -i '^Cache-Control: no-store[[:space:]]*$' headers
+          done
+          code=$(curl -sS -D headers -o /dev/null -w '%{http_code}' "$HYC_BASE_URL/textures/$(printf '%064d' 0)")
+          test "$code" = 404
+          grep -i '^Cache-Control: no-store[[:space:]]*$' headers
+          # A missing client CSRF header must not be filled in by the reverse proxy.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$HYC_BASE_URL/api/v1/login")
+          test "$code" = 403
+      - name: Show service state without dumping bootstrap credentials
+        if: failure()
+        run: docker compose ps -a
+      - name: Remove disposable stack
+        if: always()
+        run: docker compose down -v
+
+  images:
+    if: github.event_name == 'push'
+    needs: [go, exporter, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - service: backend
+            extra-context: ''
+          - service: frontend
+            extra-context: webconfig=./deploy
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare matching Compose tags
+        id: tags
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^(master|v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9._-]+)?)$ ]]
+          image="ghcr.io/mindperformer/huanyuconnect/$SERVICE"
+          echo "tags=$image:$GITHUB_REF_NAME,$image:sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ./${{ matrix.service }}
+          build-contexts: ${{ matrix.extra-context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: huanyu-exporter
+      - name: Attach both plugins to the tagged GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          jars=(HuanYuExporter-legacy.jar HuanYuExporter-modern.jar)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${jars[@]}"
+          else
+            flags=(--verify-tag --generate-notes)
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$GITHUB_REF_NAME" "${flags[@]}" "${jars[@]}"
+          fi

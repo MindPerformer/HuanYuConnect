@@ -1,0 +1,7 @@
+# Only the Go sources, dependency manifest and embedded migrations belong in the build.
+**
+!go.mod
+!go.sum
+!**/*.go
+!sql/
+!sql/**/*.sql

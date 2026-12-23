@@ -1,0 +1,17 @@
+# 本地源码构建覆盖层；项目名及卷独立，不拉取或覆盖生产镜像。
+# 先按 .env.example 设置本地参数，再执行：
+# docker compose -f compose.yaml -f compose.dev.yaml up -d --build --wait
+name: huanyu-dev
+services:
+  frontend:
+    image: huanyu-frontend:dev
+    pull_policy: build
+    build:
+      context: ./frontend
+      additional_contexts:
+        webconfig: ./deploy
+  backend:
+    image: huanyu-backend:dev
+    pull_policy: build
+    build:
+      context: ./backend

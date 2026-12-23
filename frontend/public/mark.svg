@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Outer base shadow for grounding on light/dark backgrounds -->
+  <polygon points="16,3 28,9 28,23 16,29 4,23 4,9" fill="#2e7551"/>
+
+  <!-- TOP FACE: sunlit isometric grass -->
+  <polygon points="16,3 28,9 16,15 4,9" fill="#8bd26a"/>
+  <!-- Top pixel texture (4x4 isometric grid: origin 16,3; u=+3,+1.5; v=-3,+1.5) -->
+  <!-- Light sunlit patches -->
+  <polygon points="16,3 19,4.5 16,6 13,4.5" fill="#b2df7d"/>
+  <polygon points="19,4.5 22,6 19,7.5 16,6" fill="#aadf7e"/>
+  <polygon points="10,6 13,7.5 10,9 7,7.5" fill="#b2df7d"/>
+  <polygon points="16,9 19,10.5 16,12 13,10.5" fill="#aadf7e"/>
+  <!-- Rich mid-green patches -->
+  <polygon points="22,6 25,7.5 22,9 19,7.5" fill="#73b96c"/>
+  <polygon points="13,7.5 16,9 13,10.5 10,9" fill="#73b96c"/>
+  <polygon points="19,7.5 22,9 19,10.5 16,9" fill="#6eba65"/>
+  <polygon points="25,7.5 28,9 25,10.5 22,9" fill="#6eba65"/>
+  <polygon points="16,12 19,13.5 16,15 13,13.5" fill="#73b96c"/>
+  <polygon points="7,7.5 10,9 7,10.5 4,9" fill="#73b96c"/>
+  <polygon points="10,9 13,10.5 10,12 7,10.5" fill="#9cd672"/>
+  <polygon points="19,10.5 22,12 19,13.5 16,12" fill="#9cd672"/>
+  <!-- Unique small sunlit cottage-orange blossom pixel detail on top-left grass -->
+  <polygon points="12.9,6.9 14.5,7.7 12.9,8.5 11.3,7.7" fill="#ffad62"/>
+  <polygon points="12.9,6.2 13.7,6.6 12.9,7 12.1,6.6" fill="#fffcf1"/>
+
+  <!-- LEFT FACE: mid-lit soil + stepped grass overhang -->
+  <polygon points="4,9 16,15 16,29 4,23" fill="#885c40"/>
+  <!-- Left soil pixel blocks (u=+3,+1.5; w=0,+3.5) -->
+  <polygon points="4,16 7,17.5 7,21 4,19.5" fill="#9c6e4e"/>
+  <polygon points="7,17.5 10,19 10,22.5 7,21" fill="#734c34"/>
+  <polygon points="10,19 13,20.5 13,24 10,22.5" fill="#ae825a"/>
+  <polygon points="13,20.5 16,22 16,25.5 13,24" fill="#734c34"/>
+  <polygon points="4,19.5 7,21 7,24.5 4,23" fill="#734c34"/>
+  <polygon points="7,21 10,22.5 10,26 7,24.5" fill="#ae825a"/>
+  <polygon points="10,22.5 13,24 13,27.5 10,26" fill="#6e4b3c"/>
+  <polygon points="13,24 16,25.5 16,29 13,27.5" fill="#885c40"/>
+  <!-- Shadow immediately beneath left grass overhang -->
+  <polygon points="4,12.5 7,14 7,17.5 10,19 10,15.5 13,17 13,20.5 16,22 16,20.6 13,19.1 13,15.6 10,14.1 10,17.6 7,16.1 7,12.6 4,11.1" fill="#593d36" fill-opacity="0.72"/>
+  <!-- Stepped left grass overhang -->
+  <polygon points="4,9 7,10.5 7,14 4,12.5" fill="#499f63"/>
+  <polygon points="7,10.5 10,12 10,17.2 7,15.7" fill="#59ab66"/>
+  <polygon points="10,12 13,13.5 13,17 10,15.5" fill="#499f63"/>
+  <polygon points="13,13.5 16,15 16,20.2 13,18.7" fill="#3e915c"/>
+  <!-- Bright rim highlight along left-top grass lip -->
+  <polyline points="4,9 16,15" stroke="#b2df7d" stroke-opacity="0.75" stroke-width="0.9" stroke-linecap="round"/>
+
+  <!-- RIGHT FACE: shaded soil + stepped grass overhang -->
+  <polygon points="16,15 28,9 28,23 16,29" fill="#593d36"/>
+  <!-- Right soil pixel blocks (u=+3,-1.5; w=0,+3.5) -->
+  <polygon points="16,22 19,20.5 19,24 16,25.5" fill="#4c332c"/>
+  <polygon points="19,20.5 22,19 22,22.5 19,24" fill="#6e4b3c"/>
+  <polygon points="22,19 25,17.5 25,21 22,22.5" fill="#4c332c"/>
+  <polygon points="25,17.5 28,16 28,19.5 25,21" fill="#664639"/>
+  <polygon points="16,25.5 19,24 19,27.5 16,29" fill="#664639"/>
+  <polygon points="19,24 22,22.5 22,26 19,27.5" fill="#47302a"/>
+  <polygon points="22,22.5 25,21 25,24.5 22,26" fill="#593d36"/>
+  <polygon points="25,21 28,19.5 28,23 25,24.5" fill="#47302a"/>
+  <!-- Shadow beneath right grass overhang -->
+  <polygon points="16,19.8 19,18.3 19,16.8 22,15.3 22,17.4 25,15.9 25,14 28,12.5 28,14 25,15.5 25,17.4 22,18.9 22,16.8 19,18.3 19,19.8 16,21.3" fill="#3a2520" fill-opacity="0.72"/>
+  <!-- Stepped right grass overhang -->
+  <polygon points="16,15 19,13.5 19,18.7 16,20.2" fill="#2e7551"/>
+  <polygon points="19,13.5 22,12 22,15.5 19,17" fill="#37855d"/>
+  <polygon points="22,12 25,10.5 25,16 22,17.5" fill="#2a6b4b"/>
+  <polygon points="25,10.5 28,9 28,12.5 25,14" fill="#37855d"/>
+  <!-- Subtle right-top rim highlight -->
+  <polyline points="16,15 28,9" stroke="#73b96c" stroke-opacity="0.55" stroke-width="0.9" stroke-linecap="round"/>
+
+  <!-- Subtle outer contour for crisp separation in both light and dark modes -->
+  <polygon points="16,3 28,9 28,23 16,29 4,23 4,9" stroke="#223a2c" stroke-opacity="0.45" stroke-width="1" stroke-linejoin="round"/>
+  <!-- Center vertical ridge for unmistakable 3D cube depth at 16px -->
+  <line x1="16" y1="15" x2="16" y2="29" stroke="#2b1d19" stroke-opacity="0.32" stroke-width="0.9"/>
+</svg>

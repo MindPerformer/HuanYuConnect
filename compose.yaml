@@ -1,0 +1,87 @@
+# 生产：将 .env.example 复制为 .env，填写域名和独立的数据库密码。
+# docker compose config -q && docker compose pull && docker compose up -d --wait
+# 只向本机的 HTTPS 反代开放 HTTP；不得把 backend 或数据服务直接发布到宿主机。
+services:
+  frontend:
+    image: ghcr.io/mindperformer/huanyuconnect/frontend:${HYC_TAG:-master}
+    restart: unless-stopped
+    ports:
+      - "${HYC_BIND:-127.0.0.1}:${HYC_HTTP_PORT:-8080}:80"
+    environment:
+      HYC_EDGE_PROXY_CIDR: ${HYC_EDGE_PROXY_CIDR:-127.0.0.1}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    image: ghcr.io/mindperformer/huanyuconnect/backend:${HYC_TAG:-master}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    networks: [default, data]
+    environment:
+      HYC_BASE_URL: ${HYC_BASE_URL:?set HYC_BASE_URL}
+      HYC_SITE_TITLE: "${HYC_SITE_TITLE:-}"
+      HYC_TEXTURE_URL: ${HYC_TEXTURE_URL:-}
+      HYC_TRUST_PROXY: ${HYC_TRUST_PROXY:-true}
+      HYC_DATA_DIR: /data
+      HYC_MYSQL_ADDR: mysql:3306
+      HYC_MYSQL_DATABASE: ${HYC_MYSQL_DATABASE:-huanyu}
+      HYC_MYSQL_USER: ${HYC_MYSQL_USER:-huanyu}
+      HYC_MYSQL_PASSWORD: ${HYC_MYSQL_PASSWORD:?set HYC_MYSQL_PASSWORD}
+      HYC_REDIS_URL: redis://redis:6379/0
+      HYC_SKIN_STORES: ${HYC_SKIN_STORES:-}
+      HYC_SENTINEL_URL: ${HYC_SENTINEL_URL:-}
+      HYC_SENTINEL_KEY: ${HYC_SENTINEL_KEY:-}
+    volumes:
+      - identity:/data
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    networks: [data]
+    environment:
+      MYSQL_DATABASE: ${HYC_MYSQL_DATABASE:-huanyu}
+      MYSQL_USER: ${HYC_MYSQL_USER:-huanyu}
+      MYSQL_PASSWORD: ${HYC_MYSQL_PASSWORD:?set HYC_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      # 初始化阶段临时 mysqld 仅提供套接字；验证正式 TCP 实例、授权和目标库。
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 4s
+      start_period: 60s
+      retries: 12
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    networks: [data]
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'test "$$(redis-cli ping)" = PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  data:
+    internal: true
+
+volumes:
+  identity:
+  mysql:
+  redis:

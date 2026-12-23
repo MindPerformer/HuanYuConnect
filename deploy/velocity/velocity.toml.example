@@ -1,0 +1,37 @@
+# 这是合并清单，不是完整配置。先停服备份，再将对应项合并到当前版本生成的
+# velocity.toml。保留现有大厅、子服地址与 try 路由。仅在隔离入口验证通过后切线。
+#
+# 在代理、大厅和所有子服使用同一个 HTTPS 外置认证根地址，替换示例域名。
+# 从 authlib-injector 官方发布页获取适配各自 Java/服务端的 JAR，置于启动目录，
+# 把 -javaagent 选项放在 -jar 之前；代理和每个后端都要加。例如：
+# java -javaagent:authlib-injector.jar=https://login.example.org/api/yggdrasil/ -jar velocity.jar
+# java -javaagent:authlib-injector.jar=https://login.example.org/api/yggdrasil/ -jar server.jar nogui
+# PCL、HMCL、FCL 均添加该完整地址，选择外置登录，不能使用离线昵称。
+# 本服务 /api/yggdrasil/ 公布的公钥必须与所有进程读取的一致；轮换服务密钥后重启。
+
+# 仅 Velocity 验证客户端身份，不允许故障时退回离线模式。
+online-mode = true
+force-key-authentication = true
+
+# A. 群组含 1.12.2 或依赖旧转发的服务端/客户端，统一使用 BungeeGuard。
+# 由代理生成本地随机 forwarding.secret；只把其内容通过受保护通道分发给后端，
+# 分别安装兼容版 BungeeGuard，写入各插件配置 allowed-tokens 列表，清掉示例令牌。
+# 全部后端：server.properties 设 online-mode=false；spigot.yml 设 settings.bungeecord=true；
+# Paper 如有 proxies.bungee-cord.online-mode 设为 true，proxies.velocity.enabled=false。
+# 所有后端只绑定内网地址或回环地址，防火墙仅允许代理访问。若不能安装 BungeeGuard，
+# 只有先完成网络隔离并核验无法直连后才可将整组转发模式改为 legacy。
+player-info-forwarding-mode = "bungeeguard"
+forwarding-secret-file = "forwarding.secret"
+
+# B. 所有后端和客户端均已验证支持 modern 时，再整组替换上面的转发模式为 modern；
+# 不创建第二个同名键，不在同一代理混用模式；移除 BungeeGuard。后端仍设 online-mode=false，
+# 关闭 spigot.yml 的 settings.bungeecord；在每台 Paper 的 config/paper-global.yml 设置
+# proxies.velocity.enabled=true、proxies.velocity.online-mode=true，proxies.velocity.secret
+# 与 forwarding.secret 内容一致。旧 Paper 版本按对应文档使用 paper.yml 的 velocity-support。
+#
+# 联调：检查 Java 进程日志已加载同一元数据。分别用三端登录并核对大厅与子服取得的
+# UUID、皮肤、背包、权限和经济，再试未认证昵称和后端直连，二者都必须失败。现代版本
+# 同时验证聊天签名及 enforce-secure-profile；若失败先核对客户端、代理、注入器版本和
+# 公钥配置，不要关闭代理在线认证。切换时停止旧 AuthMe 登录拦截和跨服联动，不移除大厅。
+# 参考：https://docs.papermc.io/velocity/player-information-forwarding/
+#       https://yushijinhun.github.io/authlib-injector/
