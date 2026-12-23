@@ -241,8 +241,15 @@
     "captchaHint": "關閉驗證不會關閉請求限流。遊戲和啟動器不使用網頁挑戰。",
     "captchaMode": "驗證模式",
     "off": "關閉",
-    "testSentinel": "測試 Sentinel 連線",
-    "configureSentinel": "請先在伺服器設定 Sentinel 位址和授權。",
+    "testSentinel": "測試 Sentinel v1 挑戰連線",
+    "configureSentinel": "請在伺服器設定 HYC_SENTINEL_URL 與 HYC_SENTINEL_KEY（公開識別碼）。",
+    "configureSentinelV2": "Sentinel v2 另需在伺服器設定同帳號 restricted 權限的 HYC_SENTINEL_SERVER_KEY 與 HYC_SENTINEL_SERVER_SECRET。",
+    "sentinelV2TestTitle": "測試 Sentinel v2",
+    "sentinelV2TestHint": "無需先儲存即可完成一次真實挑戰與伺服器驗簽測試。",
+    "retryWidget": "重試驗證",
+    "sentinelV2Verified": "驗證成功：伺服器驗簽通過。",
+    "sentinelV2Failed": "驗證失敗，請檢查伺服器設定或網路後重試。",
+    "sentinelV2Expired": "驗證已過期，請重新驗證。",
     "captchaRegister": "註冊",
     "captchaLogin": "網頁與管理登入",
     "skinPolicy": "造型原則",
@@ -260,7 +267,8 @@
     "title": "系統設定",
     "subtitle": "管理註冊、驗證方式和造型儲存。",
     "altcha": "ALTCHA",
-    "sentinel": "Sentinel"
+    "sentinel": "Sentinel v1",
+    "sentinelV2": "Sentinel v2"
   },
   "shared": {
     "saved": "操作成功",

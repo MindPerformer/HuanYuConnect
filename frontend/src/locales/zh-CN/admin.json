@@ -241,8 +241,15 @@
     "captchaHint": "关闭验证不会关闭请求限流。游戏和启动器不使用网页挑战。",
     "captchaMode": "验证模式",
     "off": "关闭",
-    "testSentinel": "测试 Sentinel 连接",
-    "configureSentinel": "请先在服务端配置 Sentinel 地址和许可。",
+    "testSentinel": "测试 Sentinel v1 挑战连接",
+    "configureSentinel": "请在服务端配置 HYC_SENTINEL_URL 与 HYC_SENTINEL_KEY（公共标识）。",
+    "configureSentinelV2": "Sentinel v2 另需在服务端配置同账号 restricted 权限的 HYC_SENTINEL_SERVER_KEY 与 HYC_SENTINEL_SERVER_SECRET。",
+    "sentinelV2TestTitle": "测试 Sentinel v2",
+    "sentinelV2TestHint": "无需先保存即可完成一次真实挑战与服务端验签测试。",
+    "retryWidget": "重试验证",
+    "sentinelV2Verified": "验证成功：服务端验签通过。",
+    "sentinelV2Failed": "验证失败，请检查服务端配置或网络后重试。",
+    "sentinelV2Expired": "验证已过期，请重新验证。",
     "captchaRegister": "注册",
     "captchaLogin": "网页与管理登录",
     "skinPolicy": "换肤策略",
@@ -260,7 +267,8 @@
     "title": "系统设置",
     "subtitle": "管理注册、验证方式和皮肤存储。",
     "altcha": "ALTCHA",
-    "sentinel": "Sentinel"
+    "sentinel": "Sentinel v1",
+    "sentinelV2": "Sentinel v2"
   },
   "shared": {
     "saved": "操作成功",

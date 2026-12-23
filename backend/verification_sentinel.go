@@ -10,36 +10,56 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"sync"
 	"time"
 )
 
-// Sentinel v1 uses a public widget key. The service, not the browser,
-// resolves the deployment's internal origin and checks server signatures.
-type sentinelSettings struct{ origin, key string }
+const (
+	sentinelV1 = "sentinel" // Existing installations store this value.
+	sentinelV2 = "sentinel-v2"
+)
 
-var loadSentinel = sync.OnceValue(func() *sentinelSettings {
-	origin := strings.TrimRight(os.Getenv("HYC_SENTINEL_URL"), "/")
-	key := os.Getenv("HYC_SENTINEL_KEY")
-	u, err := url.Parse(origin)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !strings.HasPrefix(key, "key_") {
+// Credentials stay in the backend environment, outside Settings and audit logs.
+type sentinelSettings struct {
+	origin, key, version    string
+	serverKey, serverSecret string
+}
+
+func loadSentinel(mode string) *sentinelSettings {
+	s := &sentinelSettings{origin: strings.TrimRight(os.Getenv("HYC_SENTINEL_URL"), "/"), key: os.Getenv("HYC_SENTINEL_KEY")}
+	u, err := url.Parse(s.origin)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !validSentinelKey(s.key) {
 		return nil
 	}
-	return &sentinelSettings{origin, key}
-})
+	switch mode {
+	case sentinelV1:
+		s.version = "v1"
+	case sentinelV2:
+		s.version = "v2"
+		s.serverKey = os.Getenv("HYC_SENTINEL_SERVER_KEY")
+		s.serverSecret = os.Getenv("HYC_SENTINEL_SERVER_SECRET")
+		if !validSentinelKey(s.serverKey) || s.serverKey == s.key || strings.TrimSpace(s.serverSecret) == "" {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return s
+}
 
-func sentinelReady() bool { return loadSentinel() != nil }
+func validSentinelKey(key string) bool {
+	return strings.HasPrefix(key, "key_") && len(key) > 4 && !strings.ContainsAny(key, ": \r\n\t")
+}
+
+func (s *sentinelSettings) proofKey(payload string) string {
+	return "captcha:sentinel:" + s.version + ":" + digest(payload)
+}
 
 var sentinelHTTP = &http.Client{
 	Timeout:       6 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-func (a *App) sentinelRequest(r *http.Request, path string, data any) []byte {
-	s := loadSentinel()
-	if s == nil {
-		return nil
-	}
+func (a *App) sentinelRequest(r *http.Request, s *sentinelSettings, path string, data any) []byte {
 	method := http.MethodGet
 	var body io.Reader
 	if data != nil {
@@ -49,16 +69,21 @@ func (a *App) sentinelRequest(r *http.Request, path string, data any) []byte {
 		}
 		body, method = bytes.NewReader(b), http.MethodPost
 	}
-	req, err := http.NewRequestWithContext(r.Context(), method, s.origin+"/v1/"+path, body)
+	req, err := http.NewRequestWithContext(r.Context(), method, s.origin+"/"+s.version+"/"+path, body)
 	if err != nil {
 		return nil
 	}
-	req.Header.Set("Authorization", "Bearer "+s.key)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", a.baseURL)
-	req.Header.Set("User-Agent", r.UserAgent())
-	req.Header.Set("Accept-Language", r.Header.Get("Accept-Language"))
-	req.Header.Set("X-Forwarded-For", a.ip(r))
+	if path == "verify/signature" && s.version == "v2" {
+		// Restricted key rules apply to our server, not the visitor.
+		req.SetBasicAuth(s.serverKey, s.serverSecret)
+	} else {
+		req.Header.Set("Authorization", "Bearer "+s.key)
+		req.Header.Set("Origin", a.baseURL)
+		req.Header.Set("User-Agent", r.UserAgent())
+		req.Header.Set("Accept-Language", r.Header.Get("Accept-Language"))
+		req.Header.Set("X-Forwarded-For", a.ip(r))
+	}
 	res, err := sentinelHTTP.Do(req)
 	if err != nil {
 		return nil
@@ -75,24 +100,36 @@ func (a *App) sentinelRequest(r *http.Request, path string, data any) []byte {
 	return b
 }
 
-func (a *App) sentinelChallenge(r *http.Request, body any) map[string]any {
+func (a *App) sentinelChallenge(r *http.Request, s *sentinelSettings, base string, body any) map[string]any {
 	var c map[string]any
-	if json.Unmarshal(a.sentinelRequest(r, "challenge", body), &c) != nil {
+	dec := json.NewDecoder(bytes.NewReader(a.sentinelRequest(r, s, "challenge", body)))
+	dec.UseNumber()
+	if dec.Decode(&c) != nil {
 		return nil
 	}
-	// Keep widget follow-up requests same-origin even for HIS and audio.
-	if his, ok := c["his"].(map[string]any); ok && his["url"] != nil && body == nil {
-		his["url"] = "/api/v1/challenge"
-		return c
+	if his, ok := c["his"].(map[string]any); ok {
+		if body != nil || his["url"] == nil {
+			return nil
+		}
+		return map[string]any{"his": map[string]string{"url": base}}
 	}
-	if c["signature"] == nil || (c["challenge"] == nil && c["parameters"] == nil) {
+	if c["signature"] == nil || (c["parameters"] == nil && (s.version == "v2" || c["challenge"] == nil)) {
 		return nil
+	}
+	// Widget v3 applies JSON configuration after the legacy response header.
+	// Keep all requests same-origin and never collect account form fields.
+	cfg, _ := c["configuration"].(map[string]any)
+	timeZone, _ := cfg["serverVerificationTimeZone"].(bool)
+	c["configuration"] = map[string]any{
+		"verifyUrl": base + "/verify", "serverVerificationFields": false,
+		"serverVerificationTimeZone": timeZone,
 	}
 	if code, ok := c["codeChallenge"].(map[string]any); ok {
 		if audio, ok := code["audio"].(string); ok && !strings.HasPrefix(audio, "data:") {
+			delete(code, "audio")
 			if u, err := url.Parse(audio); err == nil {
-				if _, t, found := strings.Cut(u.Path, "/v1/challenge/audio/"); found {
-					code["audio"] = "/api/v1/challenge/audio/" + url.PathEscape(t)
+				if _, t, found := strings.Cut(u.Path, "/"+s.version+"/challenge/audio/"); found && validAudioToken(t) {
+					code["audio"] = base + "/audio/" + url.PathEscape(t)
 				}
 			}
 		}
@@ -100,10 +137,43 @@ func (a *App) sentinelChallenge(r *http.Request, body any) map[string]any {
 	return c
 }
 
-func (a *App) sentinelWidget(w http.ResponseWriter, r *http.Request) {
+func validAudioToken(t string) bool {
+	return t != "" && t != "." && t != ".." && !strings.ContainsAny(t, "/\\") && len(t) <= 4096
+}
+
+func (a *App) previewSentinel(w http.ResponseWriter, r *http.Request, admin *User) {
+	if !a.allow(r.Context(), fmt.Sprintf("sentinel-preview:%d", admin.ID), 40, time.Minute) {
+		fail(w, 429, "rate_limited")
+		return
+	}
+	a.sentinelWidget(w, r, r.PathValue("mode"), admin)
+}
+
+// Only widget data is forwarded; the account form and cookies stay on this site.
+type sentinelSubmission struct {
+	Payload  string          `json:"payload,omitempty"`
+	Code     string          `json:"code,omitempty"`
+	HIS      json.RawMessage `json:"his,omitempty"`
+	TimeZone string          `json:"timeZone,omitempty"`
+}
+
+func (a *App) sentinelWidget(w http.ResponseWriter, r *http.Request, mode string, admin *User) {
+	s := loadSentinel(mode)
+	if s == nil {
+		fail(w, 503, "sentinel_unavailable")
+		return
+	}
+	base := "/api/v1/challenge"
+	if admin != nil {
+		base = "/api/v1/admin/settings/sentinel/" + mode + "/challenge"
+	}
 	if t := r.PathValue("token"); t != "" {
-		if t != "." && t != ".." && !strings.Contains(t, "/") && len(t) <= 4096 {
-			b := a.sentinelRequest(r, "challenge/audio/"+url.PathEscape(t)+"?"+url.Values{"language": {r.URL.Query().Get("language")}}.Encode(), nil)
+		if validAudioToken(t) {
+			path := "challenge/audio/" + url.PathEscape(t)
+			if lang := r.URL.Query().Get("language"); lang != "" {
+				path += "?language=" + url.QueryEscape(lang)
+			}
+			b := a.sentinelRequest(r, s, path, nil)
 			if len(b) > 0 {
 				w.Header().Set("Content-Type", "audio/wav")
 				w.Write(b)
@@ -120,47 +190,57 @@ func (a *App) sentinelWidget(w http.ResponseWriter, r *http.Request) {
 			fail(w, 415, "invalid_request")
 			return
 		}
-		// Never forward form fields, cookies, or application credentials.
-		var in struct {
-			Payload string          `json:"payload,omitempty"`
-			Code    string          `json:"code,omitempty"`
-			HIS     json.RawMessage `json:"his,omitempty"`
-		}
+		var in sentinelSubmission
 		if !decode(w, r, &in) {
 			return
 		}
-		if r.URL.Path == "/api/v1/challenge/verify" {
-			var result struct {
-				Verified bool   `json:"verified"`
-				Payload  string `json:"payload"`
-			}
-			if in.Payload == "" || json.Unmarshal(a.sentinelRequest(r, "verify", in), &result) != nil {
-				fail(w, 503, "captcha_unavailable")
-				return
-			}
-			if result.Verified && (result.Payload == "" || a.rdb.Set(r.Context(), "captcha:sentinel:"+digest(result.Payload), "1", challengeTTL).Err() != nil) {
-				fail(w, 503, "captcha_unavailable")
-				return
-			}
-			respond(w, 200, result)
+		if r.URL.Path == base+"/verify" {
+			a.sentinelVerifyWidget(w, r, s, in, admin)
 			return
 		}
 		body = map[string]json.RawMessage{"his": in.HIS}
 	}
-	c := a.sentinelChallenge(r, body)
+	c := a.sentinelChallenge(r, s, base, body)
 	if c == nil {
 		fail(w, 503, "captcha_unavailable")
 		return
 	}
-	w.Header().Set("X-Altcha-Config", `{"verifyUrl":"/api/v1/challenge/verify"}`)
+	if s.version == "v1" {
+		w.Header().Set("X-Altcha-Config", `{"verifyUrl":"`+base+`/verify"}`)
+	}
 	respond(w, 200, c)
 }
 
-func (a *App) verifySentinel(r *http.Request, payload string) bool {
-	s := loadSentinel()
-	if s == nil || a.rdb.GetDel(r.Context(), "captcha:sentinel:"+digest(payload)).Err() != nil {
-		return false
+func (a *App) sentinelVerifyWidget(w http.ResponseWriter, r *http.Request, s *sentinelSettings, in sentinelSubmission, admin *User) {
+	var result struct {
+		Verified bool   `json:"verified"`
+		Payload  string `json:"payload"`
 	}
+	if in.Payload == "" || json.Unmarshal(a.sentinelRequest(r, s, "verify", in), &result) != nil {
+		fail(w, 503, "captcha_unavailable")
+		return
+	}
+	if result.Verified {
+		if result.Payload == "" || len(result.Payload) > 32<<10 {
+			fail(w, 503, "captcha_unavailable")
+			return
+		}
+		if admin != nil {
+			// Preview checks the complete chain without minting a login proof.
+			if !a.verifySentinel(r, s, result.Payload) {
+				fail(w, 503, "sentinel_unavailable")
+				return
+			}
+			a.audit(r, admin.ID, "settings.sentinel.test", r.PathValue("mode"))
+		} else if a.rdb.Set(r.Context(), s.proofKey(result.Payload), "1", challengeTTL).Err() != nil {
+			fail(w, 503, "captcha_unavailable")
+			return
+		}
+	}
+	respond(w, 200, result)
+}
+
+func (a *App) verifySentinel(r *http.Request, s *sentinelSettings, payload string) bool {
 	var result struct {
 		Verified         bool
 		APIKey           string
@@ -170,7 +250,7 @@ func (a *App) verifySentinel(r *http.Request, payload string) bool {
 			Classification string
 		}
 	}
-	b := a.sentinelRequest(r, "verify/signature", map[string]string{"payload": payload})
+	b := a.sentinelRequest(r, s, "verify/signature", map[string]string{"payload": payload})
 	if json.Unmarshal(b, &result) != nil || !result.Verified || result.APIKey != s.key {
 		return false
 	}
@@ -183,7 +263,8 @@ func (a *App) testSentinel(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 429, "rate_limited")
 		return
 	}
-	if a.sentinelChallenge(r, nil) == nil {
+	s := loadSentinel(sentinelV1)
+	if s == nil || a.sentinelChallenge(r, s, "/api/v1/challenge", nil) == nil {
 		fail(w, 503, "sentinel_unavailable")
 		return
 	}

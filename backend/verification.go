@@ -17,6 +17,10 @@ func (a *App) verificationRoutes(m *http.ServeMux) error {
 	m.HandleFunc("POST /api/v1/challenge/verify", a.challenge)
 	m.HandleFunc("GET /api/v1/challenge/audio/{token}", a.challenge)
 	m.HandleFunc("POST /api/v1/admin/settings/sentinel/test", a.require("settings.security", a.testSentinel))
+	const preview = "/api/v1/admin/settings/sentinel/{mode}/challenge"
+	for _, route := range []string{"GET " + preview, "POST " + preview, "POST " + preview + "/verify", "GET " + preview + "/audio/{token}"} {
+		m.HandleFunc(route, a.require("settings.security", a.previewSentinel))
+	}
 	return nil
 }
 
@@ -26,8 +30,8 @@ func (a *App) challenge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := a.settings()
-	if s.Captcha == "sentinel" {
-		a.sentinelWidget(w, r)
+	if s.Captcha == sentinelV1 || s.Captcha == sentinelV2 {
+		a.sentinelWidget(w, r, s.Captcha, nil)
 		return
 	}
 	if s.Captcha != "altcha" || r.Method != http.MethodGet || r.URL.Path != "/api/v1/challenge" {
@@ -77,8 +81,12 @@ func (a *App) captchaOK(r *http.Request, scene, payload string) bool {
 		}
 		ok, err := altcha.VerifySolutionSafe(p, key, true)
 		return err == nil && ok
-	case "sentinel":
-		return a.verifySentinel(r, payload)
+	case sentinelV1, sentinelV2:
+		cfg := loadSentinel(s.Captcha)
+		if cfg == nil || a.rdb.GetDel(r.Context(), cfg.proofKey(payload)).Err() != nil {
+			return false
+		}
+		return a.verifySentinel(r, cfg, payload)
 	default:
 		return false
 	}

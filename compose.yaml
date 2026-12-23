@@ -32,6 +32,8 @@ services:
       HYC_SKIN_STORES: ${HYC_SKIN_STORES:-}
       HYC_SENTINEL_URL: ${HYC_SENTINEL_URL:-}
       HYC_SENTINEL_KEY: ${HYC_SENTINEL_KEY:-}
+      HYC_SENTINEL_SERVER_KEY: ${HYC_SENTINEL_SERVER_KEY:-}
+      HYC_SENTINEL_SERVER_SECRET: ${HYC_SENTINEL_SERVER_SECRET:-}
     volumes:
       - identity:/data
     depends_on:

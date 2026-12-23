@@ -92,6 +92,7 @@ export default function Auth({ config }: { config: Settings }) {
                     key: nonce + i18n.language,
                     name: 'captcha',
                     challenge: '/api/v1/challenge',
+                    configuration: JSON.stringify({ hideFooter: true }),
                     language: i18n.language.toLowerCase(),
                     theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
                   })}

@@ -13,7 +13,7 @@ export type Settings = {
   skinDailyLimit: number
   skinMaxBytes: number
   skinRetentionDays: number
-  captcha: 'off' | 'altcha' | 'sentinel'
+  captcha: 'off' | 'altcha' | 'sentinel' | 'sentinel-v2'
   captchaRegister: boolean
   captchaLogin: boolean
   apiUrl: string

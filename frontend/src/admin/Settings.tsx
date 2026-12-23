@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { createElement, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { HardDrive, Save, ShieldCheck } from 'lucide-react'
+import 'altcha'
+import 'altcha/i18n/zh-cn'
+import 'altcha/i18n/zh-tw'
+import { HardDrive, RotateCw, Save, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Settings } from '@/api'
 import { Button } from '@/components/ui/button'
@@ -30,6 +33,117 @@ type Config = Settings & {
   skinMode: 'redirect' | 'proxy'
   stores: string[]
   sentinelReady: boolean
+  sentinelV2Ready: boolean
+}
+type AltchaWidgetElement = HTMLElement & {
+  configure: (config: { fetch?: typeof fetch; hideFooter?: boolean }) => Promise<void>
+}
+type WidgetTestState = 'idle' | 'verifying' | 'verified' | 'error' | 'expired'
+const widgetFetch: typeof fetch = (input, init) => {
+  const url =
+    typeof input === 'string'
+      ? new URL(input, window.location.origin)
+      : input instanceof URL
+        ? input
+        : new URL(input.url, window.location.origin)
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+  if (method === 'POST' && url.origin === window.location.origin) {
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+    headers.set('X-HYC', '1')
+    return fetch(input, { ...init, headers })
+  }
+  return fetch(input, init)
+}
+function SentinelWidgetTest({ challenge }: { challenge: string }) {
+  const { t, i18n } = useTranslation('admin')
+  const [nonce, setNonce] = useState(0)
+  const [state, setState] = useState<WidgetTestState>('idle')
+  const hostRef = useRef<HTMLDivElement>(null)
+  const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  useEffect(() => {
+    setState('idle')
+  }, [challenge, i18n.language, nonce])
+  useEffect(() => {
+    const widget = hostRef.current?.querySelector('altcha-widget') as AltchaWidgetElement | null
+    if (!widget) return
+    let disposed = false
+    const applyConfig = () => {
+      if (disposed || typeof widget.configure !== 'function') return
+      void widget.configure({ fetch: widgetFetch, hideFooter: true })
+    }
+    applyConfig()
+    void customElements.whenDefined('altcha-widget').then(applyConfig)
+    const onVerified = () => setState('verified')
+    const onExpired = () => setState('expired')
+    const onStateChange = (event: Event) => {
+      const next = (event as CustomEvent<{ state?: string }>).detail?.state
+      if (next === 'verified') setState('verified')
+      else if (next === 'verifying') setState('verifying')
+      else if (next === 'error') setState('error')
+      else if (next === 'expired') setState('expired')
+    }
+    widget.addEventListener('load', applyConfig)
+    widget.addEventListener('verified', onVerified)
+    widget.addEventListener('expired', onExpired)
+    widget.addEventListener('statechange', onStateChange)
+    return () => {
+      disposed = true
+      widget.removeEventListener('load', applyConfig)
+      widget.removeEventListener('verified', onVerified)
+      widget.removeEventListener('expired', onExpired)
+      widget.removeEventListener('statechange', onStateChange)
+    }
+  }, [challenge, i18n.language, nonce])
+  return (
+    <Panel
+      title={
+        <>
+          <ShieldCheck className="size-4" />
+          {t('settings.sentinelV2TestTitle')}
+        </>
+      }
+      description={t('settings.sentinelV2TestHint')}
+    >
+      <div ref={hostRef} className="space-y-3">
+        {createElement('altcha-widget', {
+          key: `${challenge}:${i18n.language}:${nonce}`,
+          challenge,
+          configuration: JSON.stringify({ hideFooter: true }),
+          language: i18n.language.toLowerCase(),
+          theme,
+        })}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setState('idle')
+              setNonce((n) => n + 1)
+            }}
+          >
+            <RotateCw />
+            {t('settings.retryWidget')}
+          </Button>
+          {state === 'verified' && (
+            <p role="status" className="text-sm font-medium text-foreground">
+              {t('settings.sentinelV2Verified')}
+            </p>
+          )}
+          {state === 'error' && (
+            <p role="alert" className="text-sm text-destructive">
+              {t('settings.sentinelV2Failed')}
+            </p>
+          )}
+          {state === 'expired' && (
+            <p role="alert" className="text-sm text-destructive">
+              {t('settings.sentinelV2Expired')}
+            </p>
+          )}
+        </div>
+      </div>
+    </Panel>
+  )
 }
 class DownloadError extends Error {}
 type TestResponse = { sample: boolean; url: string; redirect: boolean; crossIP: boolean }
@@ -327,10 +441,13 @@ function Editor({ user, source }: AdminProps & { source: Config }) {
                     <SelectItem value="sentinel" disabled={!config.sentinelReady}>
                       {t('settings.sentinel')}
                     </SelectItem>
+                    <SelectItem value="sentinel-v2" disabled={!config.sentinelV2Ready}>
+                      {t('settings.sentinelV2')}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
-              {config.sentinelReady ? (
+              {config.captcha === 'sentinel' && config.sentinelReady && (
                 <Button
                   type="button"
                   variant="outline"
@@ -340,8 +457,12 @@ function Editor({ user, source }: AdminProps & { source: Config }) {
                 >
                   {t('settings.testSentinel')}
                 </Button>
-              ) : (
-                <p className="text-sm text-muted-foreground">{t('settings.configureSentinel')}</p>
+              )}
+              {(!config.sentinelReady || !config.sentinelV2Ready) && (
+                <div className="space-y-1 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {!config.sentinelReady && <p>{t('settings.configureSentinel')}</p>}
+                  {!config.sentinelV2Ready && <p>{t('settings.configureSentinelV2')}</p>}
+                </div>
               )}
               {config.captcha !== 'off' && (
                 <>
@@ -352,6 +473,12 @@ function Editor({ user, source }: AdminProps & { source: Config }) {
               )}
             </Panel>
           </form>
+          {config.captcha === 'sentinel-v2' && config.sentinelV2Ready && (
+            <SentinelWidgetTest
+              key={config.captcha}
+              challenge="/api/v1/admin/settings/sentinel/sentinel-v2/challenge"
+            />
+          )}
         </TabsContent>
       )}
       {storage && (

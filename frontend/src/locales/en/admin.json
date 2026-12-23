@@ -241,8 +241,15 @@
     "captchaHint": "Rate limits remain active when challenges are off. Games and launchers never receive web challenges.",
     "captchaMode": "Challenge mode",
     "off": "Off",
-    "testSentinel": "Test Sentinel",
-    "configureSentinel": "Configure the Sentinel URL and license on the server first.",
+    "testSentinel": "Test Sentinel v1 challenge connection",
+    "configureSentinel": "Configure HYC_SENTINEL_URL and the public HYC_SENTINEL_KEY on the server.",
+    "configureSentinelV2": "Sentinel v2 additionally requires restricted HYC_SENTINEL_SERVER_KEY and HYC_SENTINEL_SERVER_SECRET from the same account on the server.",
+    "sentinelV2TestTitle": "Sentinel v2 verification test",
+    "sentinelV2TestHint": "Run a live challenge and server-side signature verification without saving first.",
+    "retryWidget": "Retry verification",
+    "sentinelV2Verified": "Verification succeeded: server signature verified.",
+    "sentinelV2Failed": "Verification failed. Check server configuration or network and retry.",
+    "sentinelV2Expired": "Verification expired. Please verify again.",
     "captchaRegister": "Registration",
     "captchaLogin": "Web and admin sign-in",
     "skinPolicy": "Skin policy",
@@ -260,7 +267,8 @@
     "title": "System settings",
     "subtitle": "Manage registration, verification and skin storage.",
     "altcha": "ALTCHA",
-    "sentinel": "Sentinel"
+    "sentinel": "Sentinel v1",
+    "sentinelV2": "Sentinel v2"
   },
   "shared": {
     "saved": "Changes saved",
