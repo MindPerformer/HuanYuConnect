@@ -83,13 +83,29 @@ function Upload({
         )}
         <ol className="list-decimal space-y-2 ps-5 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
           <li>{t('migrations.prepareBackup')}</li>
+          <li>
+            <Trans
+              t={t}
+              i18nKey="migrations.installExporter"
+              components={{
+                pipeline: (
+                  <a
+                    href="https://github.com/MindPerformer/HuanYuConnect/actions/workflows/ci.yml"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-primary underline underline-offset-4"
+                  />
+                ),
+              }}
+            />
+          </li>
           <li>{t('migrations.configureExporter')}</li>
           <li>
             <Trans
               t={t}
               i18nKey="migrations.exportInstructions"
               components={{
-                command: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground" />,
+                command: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-foreground" />,
               }}
             />
           </li>
@@ -104,14 +120,17 @@ function Upload({
               t={t}
               i18nKey="migrations.legacyVerification"
               components={{
-                flag: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground" />,
+                flag: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-foreground" />,
               }}
             />
           </p>
         </details>
         {!batch.config && <p className="text-sm">{t('migrations.missingConfig')}</p>}
       </Panel>
-      <Panel title={t('migrations.previewStep')} description={t('migrations.previewInstructions')}>
+      <Panel
+        title={t('migrations.previewStep')}
+        description={<span className="[overflow-wrap:anywhere]">{t('migrations.previewInstructions')}</span>}
+      >
         <form
           className="space-y-4"
           onSubmit={(e) => {

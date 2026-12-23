@@ -10,10 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -21,7 +22,43 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-var playerName = regexp.MustCompile(`^[A-Za-z0-9_]{3,16}$`)
+// Existing and imported names are bounded by our storage limit, not the
+// current registration policy. Changing a switch must not lock players out.
+const maxPlayerNameUnits = 32
+
+func validExistingName(name string) bool {
+	return validPlayerName(name, true, maxPlayerNameUnits)
+}
+
+func (s Settings) allowsNewName(name string) bool {
+	limit := 16
+	if s.AllowLongNames {
+		limit = maxPlayerNameUnits
+	}
+	return validPlayerName(name, s.AllowNonEnglishNames, limit)
+}
+
+func validPlayerName(name string, allowNonEnglish bool, limit int) bool {
+	units, count := 0, 0
+	nonEnglish := false
+	for _, r := range name {
+		if r > unicode.MaxASCII {
+			if !allowNonEnglish || !unicode.IsLetter(r) || unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r) {
+				return false
+			}
+			nonEnglish = true
+		} else if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' {
+			return false
+		}
+		count++
+		units += utf16.RuneLen(r) // Java counts UTF-16 units, not bytes or code points.
+		if units > limit {
+			return false
+		}
+	}
+	return count >= 3 || (nonEnglish && count == 2)
+}
+
 var denied = errors.New("invalid credentials")
 
 func validPassword(p string) bool { n := utf8.RuneCountInString(p); return n >= 8 && n <= 128 }
@@ -147,7 +184,7 @@ var otpRequired = errors.New("otp required")
 func (a *App) loginUser(r *http.Request, login, password, otp string, game bool) (*User, error) {
 	ctx := r.Context()
 	login = strings.TrimSpace(login)
-	if (!playerName.MatchString(login) && !strings.EqualFold(login, "@root")) || password == "" || !a.allow(ctx, "login:ip:"+a.ip(r), 30, time.Minute) {
+	if (!validExistingName(login) && !strings.EqualFold(login, "@root")) || password == "" || !a.allow(ctx, "login:ip:"+a.ip(r), 30, time.Minute) {
 		return nil, denied
 	}
 	u, err := scanUser(a.db.QueryRowContext(ctx, "SELECT "+userCols+" FROM accounts WHERE username=?", login))

@@ -155,7 +155,7 @@ func previewFixture(t *testing.T, a *App, key *rsa.PrivateKey, id string, encryp
 	return a.previewMigration(httptest.NewRecorder(), req, key)
 }
 
-// Opt in with an empty MySQL schema and both Maven-packaged exporters.
+// Opt in with an empty MySQL schema and both Gradle-packaged exporters.
 // An isolated Redis enables the real Web and game first-login paths as well.
 func TestMigrationInterop(t *testing.T) {
 	dsn := os.Getenv("HYC_MIGRATION_TEST_DSN")
@@ -235,8 +235,8 @@ func TestMigrationInterop(t *testing.T) {
 		for _, issue := range report.Issues {
 			issues[issue.Reason]++
 		}
-		if report.Total != 508 || report.Conflicts != 4 || report.Iterations != 10000 || len(report.Legacy) != 2 ||
-			!maps.Equal(issues, map[string]int{"missing_case": 1, "unsupported_credential": 1, "second_factor": 2}) ||
+		if report.Version != "6.1.0-b2795" || report.Total != 510 || report.Conflicts != 6 || report.Iterations != 10000 || len(report.Legacy) != 2 ||
+			!maps.Equal(issues, map[string]int{"missing_case": 1, "unsupported_credential": 1, "second_factor": 2, "name_conflict": 2}) ||
 			report.Ready != (1-round)*504 || report.Skipped != round*504 {
 			t.Fatalf("%s preflight: %+v", variant, report)
 		}
@@ -265,6 +265,9 @@ func TestMigrationInterop(t *testing.T) {
 		count(0, `SELECT COUNT(*) FROM migration_stage`)
 		count(504, `SELECT COUNT(*) FROM migration_identities`)
 		count(0, `SELECT COUNT(*) FROM accounts WHERE username IN ('NoVerifier','TwoFactor','Unchecked','Missing')`)
+		count(4, `SELECT COUNT(*) FROM accounts WHERE CAST(username AS BINARY) IN ('小明','星河Ab','José','Jose')`)
+		count(1, `SELECT COUNT(*) FROM accounts WHERE username='星河ab' AND uuid='4cfb6b786e443ccd9cdfd3d3a3bdca79'`)
+		count(1, `SELECT COUNT(*) FROM accounts WHERE username='长名123456789012345678901234567890'`)
 		if round == 0 {
 			count(504, `SELECT COUNT(*) FROM accounts WHERE is_root=0 AND legacy IS NOT NULL AND password_hash='' AND must_change=0 AND mfa_secret=''`)
 			verifyImportedLogins(t, a)
@@ -293,6 +296,9 @@ func verifyImportedLogins(t *testing.T, a *App) {
 	}
 	if a.rdb == nil {
 		return
+	}
+	if player, err := a.gameLogin(httptest.NewRequest("POST", "/authenticate", nil), "星河ab", password); err != nil || player.Username != "星河Ab" {
+		t.Fatalf("imported player failed to sign in with registration disabled: %v", err)
 	}
 	if _, err := a.gameLogin(httptest.NewRequest("POST", "/authenticate", nil), "Steve", "wrong"); err != denied {
 		t.Fatal("invalid game password did not fail closed")

@@ -103,6 +103,8 @@ func (y *yggServer) metadata(w http.ResponseWriter, r *http.Request) {
 			"serverName": y.settings().displayName(), "implementationName": productName,
 			"links":                   map[string]string{"homepage": y.baseURL + "/", "register": y.baseURL + "/register"},
 			"feature.non_email_login": true, "feature.enable_profile_key": true,
+			// Registration policy must not strand imported or existing non-ASCII profiles.
+			"feature.username_check": false,
 		},
 		"skinDomains":        []string{y.skinHost},
 		"signaturePublickey": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: y.keys.publicDER})),

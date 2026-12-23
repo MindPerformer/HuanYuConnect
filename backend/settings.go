@@ -10,22 +10,24 @@ import (
 )
 
 type Settings struct {
-	SiteName          string `json:"siteName"`
-	SiteTitleEnabled  bool   `json:"siteTitleEnabled"`
-	Registration      bool   `json:"registration"`
-	RenameEnabled     bool   `json:"renameEnabled"`
-	RenameCooldown    int    `json:"renameCooldown"`
-	NameProtection    int    `json:"nameProtection"`
-	SkinEnabled       bool   `json:"skinEnabled"`
-	SkinCooldown      int    `json:"skinCooldown"`
-	SkinDailyLimit    int    `json:"skinDailyLimit"`
-	SkinRetentionDays int    `json:"skinRetentionDays"`
-	SkinMaxBytes      int    `json:"skinMaxBytes"`
-	SkinStorage       string `json:"skinStorage,omitempty"`
-	SkinMode          string `json:"skinMode,omitempty"`
-	Captcha           string `json:"captcha"`
-	CaptchaRegister   bool   `json:"captchaRegister"`
-	CaptchaLogin      bool   `json:"captchaLogin"`
+	SiteName             string `json:"siteName"`
+	SiteTitleEnabled     bool   `json:"siteTitleEnabled"`
+	Registration         bool   `json:"registration"`
+	AllowNonEnglishNames bool   `json:"allowNonEnglishNames"`
+	AllowLongNames       bool   `json:"allowLongNames"`
+	RenameEnabled        bool   `json:"renameEnabled"`
+	RenameCooldown       int    `json:"renameCooldown"`
+	NameProtection       int    `json:"nameProtection"`
+	SkinEnabled          bool   `json:"skinEnabled"`
+	SkinCooldown         int    `json:"skinCooldown"`
+	SkinDailyLimit       int    `json:"skinDailyLimit"`
+	SkinRetentionDays    int    `json:"skinRetentionDays"`
+	SkinMaxBytes         int    `json:"skinMaxBytes"`
+	SkinStorage          string `json:"skinStorage,omitempty"`
+	SkinMode             string `json:"skinMode,omitempty"`
+	Captcha              string `json:"captcha"`
+	CaptchaRegister      bool   `json:"captchaRegister"`
+	CaptchaLogin         bool   `json:"captchaLogin"`
 }
 
 const productName = "HuanYu Connect"
@@ -111,7 +113,7 @@ func (a *App) patchSettings(w http.ResponseWriter, r *http.Request, u *User) {
 	for k := range fields {
 		var p string
 		switch k {
-		case "siteName", "siteTitleEnabled", "registration", "renameEnabled", "renameCooldown", "nameProtection":
+		case "siteName", "siteTitleEnabled", "registration", "allowNonEnglishNames", "allowLongNames", "renameEnabled", "renameCooldown", "nameProtection":
 			p = "settings.general"
 		case "captcha", "captchaLogin", "captchaRegister":
 			p = "settings.security"

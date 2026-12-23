@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, History, UserPlus, X } from 'lucide-react'
 import { api, type User } from '@/api'
+import { Username } from '@/Controls'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
@@ -36,22 +37,6 @@ function AccountStatus({ player }: { player: User }) {
   if (banned(player)) return <Badge variant="destructive">{t('players.banned')}</Badge>
   if (player.mustChange) return <Badge variant="outline">{t('players.changeRequired')}</Badge>
   return <Badge variant="secondary">{t('players.active')}</Badge>
-}
-function Username({ value }: { value?: string }) {
-  const { t } = useTranslation('admin')
-  return (
-    <Field id="player-name" label={t('players.profileName')}>
-      <Input
-        id="player-name"
-        name="username"
-        defaultValue={value}
-        required
-        pattern="[a-zA-Z0-9_]{3,16}"
-        title={t('players.nameRules')}
-        autoComplete="off"
-      />
-    </Field>
-  )
 }
 function Password() {
   const { t } = useTranslation('admin')
@@ -85,7 +70,7 @@ function Create({ close }: { close: () => void }) {
           create.mutate(new FormData(e.currentTarget))
         }}
       >
-        <Username />
+        <Username label={t('players.profileName')} autoComplete="off" />
         <Password />
         <DialogFooter>
           <Button type="button" variant="outline" disabled={create.isPending} onClick={close}>
@@ -203,7 +188,9 @@ function Account({ user, player }: AdminProps & { player: Player }) {
               update.mutate(new FormData(e.currentTarget))
             }}
           >
-            {action === 'username' && <Username value={player.username} />}
+            {action === 'username' && (
+              <Username label={t('players.profileName')} defaultValue={player.username} autoComplete="off" />
+            )}
             {action === 'password' && <Password />}
             {action === 'ban' && (
               <Field id="until" label={t('players.banUntil')}>
@@ -375,7 +362,7 @@ export function Players({ user }: AdminProps) {
                           }}
                         >
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted font-mono text-xs font-semibold">
-                            {player.username[0]?.toUpperCase()}
+                            {Array.from(player.username)[0]?.toUpperCase()}
                           </span>
                           <span className="truncate">{player.username}</span>
                         </button>
@@ -406,7 +393,7 @@ export function Players({ user }: AdminProps) {
                     onClick={() => select(player.id)}
                   >
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted font-mono text-xs font-semibold">
-                      {player.username[0]?.toUpperCase()}
+                      {Array.from(player.username)[0]?.toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{player.username}</span>

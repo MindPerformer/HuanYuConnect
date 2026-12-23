@@ -74,7 +74,7 @@ public final class Interop {
         settings.legacy.add("TWO_FACTOR");
         if (settings.verifiedLegacySource()) throw new AssertionError("second factor");
         settings.legacy.clear();
-        settings.version = "5.6.0";
+        settings.version = "6.1.0-b2795";
         if (settings.verifiedLegacySource()) throw new AssertionError("modern override");
         settings.legacyConfirmed = false;
         settings.algorithm = "SHA256";
@@ -87,7 +87,12 @@ public final class Interop {
         rows.add(new FakePlayerAuth("Missing", null, SHA, ""));
         rows.add(new FakePlayerAuth("NoVerifier", null, "", ""));
         rows.add(new FakePlayerAuth("TwoFactor", null, SHA, "synthetic-present"));
-        for (int i = 0; i < 502; i++) {
+        // Distinct Unicode names and storage-collation neighbors for the importer.
+        for (String name : Arrays.asList("小明", "星河Ab", "Test2", "José", "Jose", "全Ａ", "全A")) {
+            rows.add(new FakePlayerAuth(name, null, SHA, ""));
+        }
+        rows.add(new FakePlayerAuth("长名123456789012345678901234567890", null, SHA, ""));
+        for (int i = 6; i < 502; i++) {
             rows.add(new FakePlayerAuth("Test" + i, null, SHA, ""));
         }
 
@@ -99,7 +104,7 @@ public final class Interop {
 
         AuthMeReflect.read(new FakeDataSource(rows), settings, pack);
         pack.add("unchecked", "Unchecked", "", "unknown", "", "", "");
-        if (pack.count() != 508) throw new AssertionError("row count");
+        if (pack.count() != 510) throw new AssertionError("row count");
         pack.finish(dir);
     }
 }

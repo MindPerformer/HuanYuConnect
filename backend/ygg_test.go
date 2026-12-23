@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
 	"testing"
@@ -48,7 +49,7 @@ func TestYggGameSession(t *testing.T) {
 	check(a.yggRoutes(mux))
 	password := token()
 	id := "00" + digest(password)[:30]
-	name := "Test" + id[2:10]
+	name := "小明" + id[2:29] // 29 units; the renamed profile reaches 32.
 	_, err = db.Exec("INSERT INTO accounts (username,uuid,password_hash,skin,model) VALUES(?,?,?,?,'slim')", name, id, hashPassword(password), digest("test"))
 	check(err)
 	defer db.Exec("DELETE FROM accounts WHERE uuid=?", id)
@@ -74,9 +75,15 @@ func TestYggGameSession(t *testing.T) {
 			check(json.Unmarshal(w.Body.Bytes(), dest))
 		}
 	}
-	var meta struct{ SignaturePublickey string }
+	var meta struct {
+		SignaturePublickey string
+		Meta               map[string]any
+	}
 	call("", nil, 200, &meta)
 	call("/", nil, 200, nil)
+	if meta.Meta["feature.username_check"] != false {
+		t.Fatal("existing non-ASCII profiles must remain playable")
+	}
 	block, _ := pem.Decode([]byte(meta.SignaturePublickey))
 	reloaded, err := loadYggKeys(a.dataDir)
 	check(err)
@@ -103,14 +110,21 @@ func TestYggGameSession(t *testing.T) {
 	call("/authserver/validate", old, 204, nil)
 	call("/authserver/validate", map[string]string{"accessToken": login.AccessToken, "clientToken": "other"}, 403, nil)
 	call("/authserver/refresh", map[string]any{"accessToken": login.AccessToken, "selectedProfile": login.SelectedProfile}, 400, nil)
-	call("/api/users/profiles/minecraft/"+name, nil, 200, nil)
-	call("/api/profiles/minecraft", []string{name}, 200, nil)
+	var found yggProfile
+	call("/api/users/profiles/minecraft/"+url.PathEscape(name), nil, 200, &found)
+	var bulk []yggProfile
+	call("/api/profiles/minecraft", []string{name}, 200, &bulk)
+	if found.ID != id || found.Name != name || len(bulk) != 1 || bulk[0].ID != id || bulk[0].Name != name {
+		t.Fatal("non-ASCII profile lookup mismatch")
+	}
 	call("/minecraftservices/minecraft/profile/lookup/bulk/byid", []string{id}, 200, nil)
 	call("/minecraftservices/publickeys", nil, 200, nil)
 	// A real rename preserves the UUID but creates a web-only login alias.
 	settings := a.settings()
 	settings.Captcha = "off"
 	settings.NameProtection = 15 * 86400
+	settings.AllowNonEnglishNames = true
+	settings.AllowLongNames = true
 	a.config.Store(&settings)
 	a.accountRoutes(mux)
 	player, err := scanUser(db.QueryRow("SELECT "+userCols+" FROM accounts WHERE uuid=?", id))
@@ -124,8 +138,12 @@ func TestYggGameSession(t *testing.T) {
 		t.Fatal(code)
 	}
 	check(tx.Commit())
+	disabled := settings
+	disabled.AllowNonEnglishNames = false
+	disabled.AllowLongNames = false
+	a.config.Store(&disabled)
 	call("/authserver/authenticate", credentials, 403, nil)
-	call("/api/users/profiles/minecraft/"+name, nil, 204, nil)
+	call("/api/users/profiles/minecraft/"+url.PathEscape(name), nil, 204, nil)
 	webLogin := func(username string, status int) User {
 		t.Helper()
 		body, err := json.Marshal(map[string]string{"username": username, "password": password})
@@ -162,11 +180,11 @@ func TestYggGameSession(t *testing.T) {
 	const session = "/sessionserver/session/minecraft/"
 	var profile yggProfile
 	join := map[string]string{"accessToken": access, "selectedProfile": id, "serverId": id}
-	verifyPath := session + "hasJoined?username=" + name + "New&serverId=" + id
+	verifyPath := session + "hasJoined?username=" + url.QueryEscape(name+"New") + "&serverId=" + id
 	call(session+"join", join, 204, nil)
 	call(verifyPath, nil, 200, &profile)
 	call(verifyPath, nil, 204, nil)
-	if profile.ID != id || len(profile.Properties) == 0 {
+	if profile.ID != id || profile.Name != name+"New" || len(profile.Properties) == 0 {
 		t.Fatal("missing profile")
 	}
 	prop := profile.Properties[0]

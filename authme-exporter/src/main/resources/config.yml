@@ -1,2 +1,7 @@
+# 1. 在管理台创建迁移批次，将 target.json 放入 plugins/HuanYuExporter/。
+# 2. 保持 AuthMe 启用，暂停玩家加入和账号变更。确认无人在线后在本机控制台执行 huanyuexport。
+# 3. 仅上传该目录下本批次生成的 .hyc 文件。source.id 和 source.jwk 留在源服，切勿公开。
+# 导出保留 AuthMe 记录的原名（含中文和大小写）及玩家 UUID。未存储 UUID 时留空，不用正版 UUID 替代。
+#
 # zh-CN | zh-TW | en
 language: zh-CN

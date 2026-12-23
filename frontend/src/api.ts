@@ -1,10 +1,12 @@
 import i18n from './i18n'
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, useQuery } from '@tanstack/react-query'
 
 export type Settings = {
   siteName: string
   siteTitleEnabled?: boolean
   registration: boolean
+  allowNonEnglishNames: boolean
+  allowLongNames: boolean
   renameEnabled: boolean
   renameCooldown: number
   nameProtection: number
@@ -130,6 +132,9 @@ export function endSession() {
   clearPreviousNameNotice()
   queryClient.clear()
   updateUser(null)
+}
+export function useConfig() {
+  return useQuery({ queryKey: ['config'], queryFn: () => api<Settings>('/config') })
 }
 export function userQuery() {
   return {

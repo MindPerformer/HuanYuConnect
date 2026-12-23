@@ -243,12 +243,26 @@ function Editor({ user, source }: AdminProps & { source: Config }) {
     security = can(user, 'settings.security'),
     storage = can(user, 'settings.storage')
   const toggle = (
-    key: 'siteTitleEnabled' | 'registration' | 'renameEnabled' | 'skinEnabled' | 'captchaLogin' | 'captchaRegister',
+    key:
+      | 'siteTitleEnabled'
+      | 'registration'
+      | 'allowNonEnglishNames'
+      | 'allowLongNames'
+      | 'renameEnabled'
+      | 'skinEnabled'
+      | 'captchaLogin'
+      | 'captchaRegister',
     label: string,
+    description?: string,
   ) => (
     <div className="flex items-center justify-between gap-4">
       <Label htmlFor={key}>{label}</Label>
-      <Switch id={key} checked={Boolean(config[key])} onCheckedChange={(value) => set(key, value)} />
+      <Switch
+        id={key}
+        aria-describedby={description}
+        checked={Boolean(config[key])}
+        onCheckedChange={(value) => set(key, value)}
+      />
     </div>
   )
   const wholeDays = Number.isFinite(config.nameProtection) && config.nameProtection % 86400 === 0
@@ -377,6 +391,20 @@ function Editor({ user, source }: AdminProps & { source: Config }) {
               </div>
               <Separator />
               {toggle('registration', t('settings.allowRegistration'))}
+              <Separator />
+              <div className="space-y-2">
+                {toggle('allowNonEnglishNames', t('settings.allowNonEnglishNames'), 'name-policy')}
+                <p id="name-policy" className="text-xs leading-5 text-muted-foreground">
+                  {t('settings.namePolicy')}
+                </p>
+              </div>
+              <Separator />
+              <div className="space-y-2">
+                {toggle('allowLongNames', t('settings.allowLongNames'), 'long-name-policy')}
+                <p id="long-name-policy" className="text-xs leading-5 text-muted-foreground">
+                  {t('settings.longNamePolicy')}
+                </p>
+              </div>
               <Separator />
               {toggle('renameEnabled', t('settings.allowRename'))}
               <div className="grid gap-4 sm:grid-cols-2">

@@ -122,7 +122,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 	a.issue(w, r, u)
 }
 func (a *App) create(ctx context.Context, in creds, force bool) (*User, string) {
-	if !playerName.MatchString(in.Username) {
+	if !a.settings().allowsNewName(in.Username) {
 		return nil, "invalid_username"
 	}
 	if !validPassword(in.Password) {
@@ -147,7 +147,7 @@ func (a *App) create(ctx context.Context, in creds, force bool) (*User, string) 
 }
 func (a *App) rename(ctx context.Context, tx *sql.Tx, u *User, name string, bypass bool) string {
 	cfg := a.settings()
-	if u.Root || !playerName.MatchString(name) || u.Username == name {
+	if u.Root || !cfg.allowsNewName(name) || u.Username == name {
 		return "invalid_username"
 	}
 	if !bypass {

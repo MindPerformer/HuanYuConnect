@@ -186,7 +186,7 @@ func (report *migrationReport) resolve(rows []migrationIdentity, offline bool) [
 		row := &rows[i]
 		row.Name = strings.ToLower(row.Name)
 		names[row.Name]++
-		if !playerName.MatchString(row.Name) {
+		if !validExistingName(row.Name) {
 			reasons[i] = "invalid_name"
 			continue
 		}
@@ -197,7 +197,7 @@ func (report *migrationReport) resolve(rows []migrationIdentity, offline bool) [
 				continue
 			}
 		}
-		if !playerName.MatchString(row.RealName) || strings.ToLower(row.RealName) != row.Name {
+		if !validExistingName(row.RealName) || strings.ToLower(row.RealName) != row.Name {
 			reasons[i] = "missing_case"
 			continue
 		}

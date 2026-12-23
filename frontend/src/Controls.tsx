@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { APIError } from '@/api'
+import { APIError, useConfig } from '@/api'
 
 export function ErrorBox({ error }: { error?: Error | null }) {
   const { t } = useTranslation()
@@ -70,6 +70,7 @@ export function Field({
       <div className="relative">
         <Input
           id={id}
+          aria-describedby={info ? `${id}-info` : undefined}
           className={password ? 'h-9 pe-10' : 'h-9'}
           name={name}
           type={password && visible ? 'text' : type}
@@ -90,7 +91,11 @@ export function Field({
           </Button>
         )}
       </div>
-      {info && <p className="text-xs leading-5 text-muted-foreground">{info}</p>}
+      {info && (
+        <p id={`${id}-info`} className="text-xs leading-5 text-muted-foreground">
+          {info}
+        </p>
+      )}
     </div>
   )
 }
@@ -116,16 +121,38 @@ export function CurrentPassword() {
     <Field name="password" label={t('currentPassword')} type="password" autoComplete="current-password" />
   )
 }
-export function Username() {
+export function Username({
+  autoComplete = 'username',
+  ...props
+}: {
+  label?: string
+  defaultValue?: string
+  autoComplete?: string
+}) {
   const { t } = useTranslation()
+  const { data: config } = useConfig()
+  const unicode = config?.allowNonEnglishNames
+  const limit = config?.allowLongNames ? 32 : 16
+  const hint = t(unicode ? 'unicodeNameHint' : 'nameHint', { limit })
+  const validateLength = (input: HTMLInputElement | null) => {
+    // HTML patterns count code points; Java and JS strings count UTF-16 units.
+    if (input) input.setCustomValidity(input.value.length > limit ? t('nameTooLong', { limit }) : '')
+  }
   return (
     <Field
       name="username"
-      pattern="[A-Za-z0-9_]{3,16}"
-      title={t('nameHint')}
-      placeholder={t('nameHint')}
-      autoComplete="username"
+      {...props}
+      pattern={
+        unicode
+          ? String.raw`(?![A-Za-z0-9_]{2}$)(?!.*\p{Default_Ignorable_Code_Point})[\p{L}0-9_]{2,${limit}}`
+          : `[A-Za-z0-9_]{3,${limit}}`
+      }
+      title={hint}
+      info={hint}
+      autoComplete={autoComplete}
       autoCapitalize="none"
+      ref={validateLength}
+      onInput={({ currentTarget }) => validateLength(currentTarget)}
     />
   )
 }

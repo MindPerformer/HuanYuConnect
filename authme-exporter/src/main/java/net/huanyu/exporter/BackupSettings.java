@@ -3,7 +3,7 @@ package net.huanyu.exporter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Non-secret configuration snapshot shared with the offline worker. */
+/** Non-secret AuthMe configuration captured before the asynchronous export. */
 final class BackupSettings {
     String version, algorithm, registration = "UNKNOWN";
     int iterations;

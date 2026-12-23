@@ -41,10 +41,12 @@ type migrationReport struct {
 func (r *migrationReport) conflict(name, reason string) {
 	r.Conflicts++
 	if len(r.Issues) < 100 {
-		if !playerName.MatchString(name) {
+		if !validExistingName(name) {
 			name = "*"
 		} else {
-			name = name[:2] + strings.Repeat("*", len(name)-2)
+			letters := []rune(name)
+			visible := min(2, len(letters)-1)
+			name = string(letters[:visible]) + strings.Repeat("*", len(letters)-visible)
 		}
 		r.Issues = append(r.Issues, migrationIssue{name, reason})
 	}
@@ -273,9 +275,11 @@ func (a *App) previewMigration(w http.ResponseWriter, r *http.Request, key *rsa.
 	return report, saveMigration(ctx, tx, &report)
 }
 
-// Compare source identity first so re-imports of accounts renamed on the target remain no-ops.
+// Exclude both sides of MySQL collation ties before comparing source identities.
+// A repeat import after a rename on the target must still be a no-op.
 func checkMigrationConflicts(ctx context.Context, tx *sql.Tx, report *migrationReport, source, through string) error {
 	rows, err := tx.QueryContext(ctx, `SELECT s.name,CASE
+  WHEN EXISTS (SELECT 1 FROM migration_stage other WHERE other.batch_id=s.batch_id AND other.name=s.name AND other.uuid<>s.uuid) THEN 'name_conflict'
   WHEN prior.id IS NOT NULL THEN IF(prior.uuid=s.uuid,'skip','source_conflict')
   WHEN account.id IS NOT NULL OR EXISTS (SELECT 1 FROM names n WHERE n.name=s.name AND n.reserved_until>UTC_TIMESTAMP()) THEN 'name_conflict'
   WHEN profile.id IS NOT NULL THEN 'uuid_conflict' ELSE '' END AS reason

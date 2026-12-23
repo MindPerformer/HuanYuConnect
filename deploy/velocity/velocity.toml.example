@@ -8,6 +8,11 @@
 # java -javaagent:authlib-injector.jar=https://login.example.org/api/yggdrasil/ -jar server.jar nogui
 # PCL、HMCL、FCL 均添加该完整地址，选择外置登录，不能使用离线昵称。
 # 本服务 /api/yggdrasil/ 公布的公钥必须与所有进程读取的一致；轮换服务密钥后重启。
+# 启用非英文 ID 前，用已有中文角色测试启动器登录、代理进服和跨服，核对每个后端的原名和 UUID。
+# 保留 authlibinjector.usernameCheck 默认值，检查各层插件及 Paper 的 unsupported-settings.perform-username-validation。
+# 超长角色名开关独立于非英文开关。只有客户端、代理、所有子服和插件均能完整传递 17–32 个 UTF-16 单元的
+# 角色名时才启用。先验证登录、切服和存档归属，避免拒绝连接或截断名称。
+# 管理台开关只控制取新名，不会改变客户端或代理的规则。不要为此关闭在线认证。
 
 # 仅 Velocity 验证客户端身份，不允许故障时退回离线模式。
 online-mode = true

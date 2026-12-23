@@ -42,7 +42,7 @@ import { cn } from './lib/utils'
 import { Setup } from './Setup'
 import { PreviousNameDialog, Security, VerifyIdentity } from './Security'
 import { ErrorBox } from './Controls'
-import { api, queryClient, submit, endSession, userQuery, type User, type Settings } from './api'
+import { queryClient, submit, endSession, useConfig, userQuery, type User } from './api'
 import { locales } from './i18n'
 import './index.css'
 
@@ -327,7 +327,7 @@ function App() {
   const { t } = useTranslation()
   const me = useQuery(userQuery())
   const user = me.data
-  const configQuery = useQuery({ queryKey: ['config'], queryFn: () => api<Settings>('/config') })
+  const configQuery = useConfig()
   const config = configQuery.data
   const name = config?.siteName?.trim() || 'HuanYu Connect'
   const auth = ['/login', '/register'].includes(pathname)
